@@ -10,7 +10,9 @@ import {
   LogOut, 
   Stethoscope,
   Shield,
-  User
+  User,
+  Apple,
+  Dumbbell
 } from 'lucide-react';
 
 const Layout = () => {
@@ -37,7 +39,9 @@ const Layout = () => {
       baseItems.push(
         { path: '/patients', label: 'Patients', icon: Users },
         { path: '/appointments', label: 'Appointments', icon: Calendar },
-        { path: '/records', label: 'Medical Records', icon: FileText }
+        { path: '/medical-records', label: 'Medical Records', icon: FileText },
+        { path: '/diet-plans', label: 'Diet Plans', icon: Apple },
+        { path: '/exercise-plans', label: 'Exercise Plans', icon: Dumbbell }
       );
     }
 
@@ -45,7 +49,8 @@ const Layout = () => {
       baseItems.push(
         { path: '/my-appointments', label: 'My Appointments', icon: Calendar },
         { path: '/my-records', label: 'My Records', icon: FileText },
-        { path: '/wellness', label: 'Wellness Plans', icon: Heart }
+        { path: '/diet-plans', label: 'Diet Plans', icon: Apple },
+        { path: '/exercise-plans', label: 'Exercise Plans', icon: Dumbbell }
       );
     }
 

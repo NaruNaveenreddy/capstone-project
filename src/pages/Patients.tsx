@@ -12,18 +12,25 @@ import {
   Calendar,
   MapPin,
   FileText,
-  Edit
+  Edit,
+  Trash2,
+  Eye,
+  X
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 
 const Patients = () => {
-  const { patients, addPatient, currentUser } = useHealthcareStore();
+  const { patients, addPatient, updatePatient, deletePatient, getPatientRecords, currentUser } = useHealthcareStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddingPatient, setIsAddingPatient] = useState(false);
+  const [editingPatient, setEditingPatient] = useState(null);
+  const [viewingPatient, setViewingPatient] = useState(null);
   const [selectedPatient, setSelectedPatient] = useState(null);
   const { toast } = useToast();
 
@@ -56,6 +63,21 @@ const Patients = () => {
     patient.phone.includes(searchTerm)
   );
 
+  const resetPatientForm = () => ({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    dateOfBirth: '',
+    gender: '',
+    address: '',
+    emergencyContact: { name: '', phone: '', relationship: '' },
+    allergies: '',
+    medications: '',
+    bloodType: '',
+    insuranceInfo: { provider: '', policyNumber: '' }
+  });
+
   const handleAddPatient = (e) => {
     e.preventDefault();
     
@@ -75,20 +97,50 @@ const Patients = () => {
     });
 
     setIsAddingPatient(false);
+    setNewPatient(resetPatientForm());
+  };
+
+  const handleEditPatient = (patient) => {
+    setEditingPatient(patient);
     setNewPatient({
-      firstName: '',
-      lastName: '',
-      email: '',
-      phone: '',
-      dateOfBirth: '',
-      gender: '',
-      address: '',
-      emergencyContact: { name: '', phone: '', relationship: '' },
-      allergies: '',
-      medications: '',
-      bloodType: '',
-      insuranceInfo: { provider: '', policyNumber: '' }
+      ...patient,
+      allergies: patient.allergies.join(', '),
+      medications: patient.medications.join(', ')
     });
+  };
+
+  const handleUpdatePatient = (e) => {
+    e.preventDefault();
+    
+    const patientData = {
+      ...newPatient,
+      allergies: newPatient.allergies.split(',').map(a => a.trim()).filter(Boolean),
+      medications: newPatient.medications.split(',').map(m => m.trim()).filter(Boolean),
+      gender: newPatient.gender as 'male' | 'female' | 'other'
+    };
+
+    updatePatient(editingPatient.id, patientData);
+    
+    toast({
+      title: "Patient Updated Successfully",
+      description: `${newPatient.firstName} ${newPatient.lastName}'s information has been updated.`,
+    });
+
+    setEditingPatient(null);
+    setNewPatient(resetPatientForm());
+  };
+
+  const handleDeletePatient = (patient) => {
+    deletePatient(patient.id);
+    toast({
+      title: "Patient Deleted",
+      description: `${patient.firstName} ${patient.lastName} has been removed from the system.`,
+      variant: "destructive"
+    });
+  };
+
+  const handleViewPatient = (patient) => {
+    setViewingPatient(patient);
   };
 
   const formatDate = (dateString) => {
@@ -366,9 +418,50 @@ const Patients = () => {
                 <CardTitle className="text-lg">
                   {patient.firstName} {patient.lastName}
                 </CardTitle>
-                <Button variant="ghost" size="sm">
-                  <Edit className="h-4 w-4" />
-                </Button>
+                <div className="flex space-x-1">
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => handleViewPatient(patient)}
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                  {(currentUser?.role === 'admin' || currentUser?.role === 'doctor') && (
+                    <>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => handleEditPatient(patient)}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete Patient</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Are you sure you want to delete {patient.firstName} {patient.lastName}? This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction 
+                              onClick={() => handleDeletePatient(patient)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </>
+                  )}
+                </div>
               </div>
               <CardDescription className="flex items-center space-x-1">
                 <Calendar className="h-4 w-4" />
@@ -421,7 +514,12 @@ const Patients = () => {
               )}
 
               <div className="pt-2 border-t">
-                <Button variant="outline" size="sm" className="w-full">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="w-full"
+                  onClick={() => handleViewPatient(patient)}
+                >
                   <FileText className="h-4 w-4 mr-2" />
                   View Records
                 </Button>
@@ -440,6 +538,394 @@ const Patients = () => {
           </p>
         </div>
       )}
+
+      {/* Edit Patient Dialog */}
+      <Dialog open={!!editingPatient} onOpenChange={(open) => !open && setEditingPatient(null)}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Patient</DialogTitle>
+          </DialogHeader>
+          
+          <form onSubmit={handleUpdatePatient} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="firstName">First Name</Label>
+                <Input
+                  id="firstName"
+                  value={newPatient.firstName}
+                  onChange={(e) => setNewPatient({...newPatient, firstName: e.target.value})}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="lastName">Last Name</Label>
+                <Input
+                  id="lastName"
+                  value={newPatient.lastName}
+                  onChange={(e) => setNewPatient({...newPatient, lastName: e.target.value})}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={newPatient.email}
+                  onChange={(e) => setNewPatient({...newPatient, email: e.target.value})}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="phone">Phone</Label>
+                <Input
+                  id="phone"
+                  value={newPatient.phone}
+                  onChange={(e) => setNewPatient({...newPatient, phone: e.target.value})}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                <Input
+                  id="dateOfBirth"
+                  type="date"
+                  value={newPatient.dateOfBirth}
+                  onChange={(e) => setNewPatient({...newPatient, dateOfBirth: e.target.value})}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="gender">Gender</Label>
+                <Select 
+                  value={newPatient.gender} 
+                  onValueChange={(value) => setNewPatient({...newPatient, gender: value})}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select gender" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="bloodType">Blood Type</Label>
+                <Select 
+                  value={newPatient.bloodType} 
+                  onValueChange={(value) => setNewPatient({...newPatient, bloodType: value})}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Blood type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="A+">A+</SelectItem>
+                    <SelectItem value="A-">A-</SelectItem>
+                    <SelectItem value="B+">B+</SelectItem>
+                    <SelectItem value="B-">B-</SelectItem>
+                    <SelectItem value="AB+">AB+</SelectItem>
+                    <SelectItem value="AB-">AB-</SelectItem>
+                    <SelectItem value="O+">O+</SelectItem>
+                    <SelectItem value="O-">O-</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="address">Address</Label>
+              <Textarea
+                id="address"
+                value={newPatient.address}
+                onChange={(e) => setNewPatient({...newPatient, address: e.target.value})}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-base font-semibold">Emergency Contact</Label>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <Label htmlFor="emergencyName">Name</Label>
+                  <Input
+                    id="emergencyName"
+                    value={newPatient.emergencyContact.name}
+                    onChange={(e) => setNewPatient({
+                      ...newPatient, 
+                      emergencyContact: {...newPatient.emergencyContact, name: e.target.value}
+                    })}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="emergencyPhone">Phone</Label>
+                  <Input
+                    id="emergencyPhone"
+                    value={newPatient.emergencyContact.phone}
+                    onChange={(e) => setNewPatient({
+                      ...newPatient, 
+                      emergencyContact: {...newPatient.emergencyContact, phone: e.target.value}
+                    })}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="emergencyRelationship">Relationship</Label>
+                  <Input
+                    id="emergencyRelationship"
+                    value={newPatient.emergencyContact.relationship}
+                    onChange={(e) => setNewPatient({
+                      ...newPatient, 
+                      emergencyContact: {...newPatient.emergencyContact, relationship: e.target.value}
+                    })}
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="allergies">Allergies (comma separated)</Label>
+                <Input
+                  id="allergies"
+                  value={newPatient.allergies}
+                  onChange={(e) => setNewPatient({...newPatient, allergies: e.target.value})}
+                  placeholder="e.g., Penicillin, Nuts"
+                />
+              </div>
+              <div>
+                <Label htmlFor="medications">Current Medications (comma separated)</Label>
+                <Input
+                  id="medications"
+                  value={newPatient.medications}
+                  onChange={(e) => setNewPatient({...newPatient, medications: e.target.value})}
+                  placeholder="e.g., Lisinopril 10mg, Aspirin"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-base font-semibold">Insurance Information</Label>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="insuranceProvider">Provider</Label>
+                  <Input
+                    id="insuranceProvider"
+                    value={newPatient.insuranceInfo.provider}
+                    onChange={(e) => setNewPatient({
+                      ...newPatient, 
+                      insuranceInfo: {...newPatient.insuranceInfo, provider: e.target.value}
+                    })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="policyNumber">Policy Number</Label>
+                  <Input
+                    id="policyNumber"
+                    value={newPatient.insuranceInfo.policyNumber}
+                    onChange={(e) => setNewPatient({
+                      ...newPatient, 
+                      insuranceInfo: {...newPatient.insuranceInfo, policyNumber: e.target.value}
+                    })}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end space-x-2 pt-4">
+              <Button type="button" variant="outline" onClick={() => setEditingPatient(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" className="bg-gradient-to-r from-primary to-primary-light">
+                Update Patient
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Patient Details Dialog */}
+      <Dialog open={!!viewingPatient} onOpenChange={(open) => !open && setViewingPatient(null)}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-2xl">
+                {viewingPatient?.firstName} {viewingPatient?.lastName}
+              </DialogTitle>
+              <Button variant="ghost" size="sm" onClick={() => setViewingPatient(null)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </DialogHeader>
+          
+          {viewingPatient && (
+            <div className="space-y-6">
+              {/* Basic Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Basic Information</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-muted-foreground">Full Name</Label>
+                    <p className="font-medium">{viewingPatient.firstName} {viewingPatient.lastName}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Age</Label>
+                    <p className="font-medium">{calculateAge(viewingPatient.dateOfBirth)} years old</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Gender</Label>
+                    <p className="font-medium capitalize">{viewingPatient.gender}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Blood Type</Label>
+                    <p className="font-medium">{viewingPatient.bloodType || 'Not specified'}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Date of Birth</Label>
+                    <p className="font-medium">{formatDate(viewingPatient.dateOfBirth)}</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Contact Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Contact Information</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-muted-foreground">Email</Label>
+                      <p className="font-medium">{viewingPatient.email}</p>
+                    </div>
+                    <div>
+                      <Label className="text-muted-foreground">Phone</Label>
+                      <p className="font-medium">{viewingPatient.phone}</p>
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Address</Label>
+                    <p className="font-medium">{viewingPatient.address}</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Emergency Contact */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Emergency Contact</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-3 gap-4">
+                  <div>
+                    <Label className="text-muted-foreground">Name</Label>
+                    <p className="font-medium">{viewingPatient.emergencyContact.name}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Phone</Label>
+                    <p className="font-medium">{viewingPatient.emergencyContact.phone}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Relationship</Label>
+                    <p className="font-medium">{viewingPatient.emergencyContact.relationship}</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Medical Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Medical Information</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <Label className="text-muted-foreground">Allergies</Label>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {viewingPatient.allergies.length > 0 ? (
+                        viewingPatient.allergies.map((allergy, index) => (
+                          <Badge key={index} variant="destructive" className="bg-warning/10 text-warning hover:bg-warning/20">
+                            {allergy}
+                          </Badge>
+                        ))
+                      ) : (
+                        <p className="text-muted-foreground">No known allergies</p>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Current Medications</Label>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {viewingPatient.medications.length > 0 ? (
+                        viewingPatient.medications.map((medication, index) => (
+                          <Badge key={index} variant="secondary">
+                            {medication}
+                          </Badge>
+                        ))
+                      ) : (
+                        <p className="text-muted-foreground">No current medications</p>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Insurance Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Insurance Information</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-muted-foreground">Insurance Provider</Label>
+                    <p className="font-medium">{viewingPatient.insuranceInfo.provider || 'Not specified'}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Policy Number</Label>
+                    <p className="font-medium">{viewingPatient.insuranceInfo.policyNumber || 'Not specified'}</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Medical Records */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Medical Records</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {getPatientRecords(viewingPatient.id).length > 0 ? (
+                    <div className="space-y-3">
+                      {getPatientRecords(viewingPatient.id).map((record) => (
+                        <div key={record.id} className="border rounded p-3">
+                          <div className="flex justify-between items-start mb-2">
+                            <h4 className="font-semibold">{record.title}</h4>
+                            <Badge variant="outline">{record.type}</Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground mb-1">
+                            {formatDate(record.date)} - Dr. {record.doctorName}
+                          </p>
+                          <p className="text-sm">{record.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground">No medical records available</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

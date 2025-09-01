@@ -123,7 +123,7 @@ const Login = () => {
             </div>
 
             {/* Demo Credentials */}
-            {/* <div className="mt-6 p-4 bg-muted/50 rounded-lg border">
+            <div className="mt-6 p-4 bg-muted/50 rounded-lg border">
               <div className="flex items-center space-x-2 mb-2">
                 <AlertCircle className="h-4 w-4 text-info" />
                 <span className="text-sm font-medium">Demo Credentials</span>
@@ -133,7 +133,7 @@ const Login = () => {
                 <div><strong>Doctor:</strong> sarah.johnson@healthcenter.com / doctor123</div>
                 <div><strong>Patient:</strong> emma.wilson@email.com / patient123</div>
               </div>
-            </div> */}
+            </div>
           </CardContent>
         </Card>
       </div>

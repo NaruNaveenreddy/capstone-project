@@ -112,6 +112,7 @@ interface HealthcareStore {
   // Patient actions
   addPatient: (patient: Omit<Patient, 'id'>) => void;
   updatePatient: (id: string, updates: Partial<Patient>) => void;
+  deletePatient: (id: string) => void;
   getPatientById: (id: string) => Patient | undefined;
   
   // Medical records actions
@@ -264,6 +265,12 @@ export const useHealthcareStore = create<HealthcareStore>((set, get) => ({
   updatePatient: (id, updates) => {
     set(state => ({
       patients: state.patients.map(p => p.id === id ? { ...p, ...updates } : p)
+    }));
+  },
+
+  deletePatient: (id) => {
+    set(state => ({
+      patients: state.patients.filter(p => p.id !== id)
     }));
   },
   
