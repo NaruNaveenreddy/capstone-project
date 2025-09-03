@@ -4,16 +4,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Heart, Mail, Lock, AlertCircle } from 'lucide-react';
-import { useHealthcareStore } from '@/lib/store';
+import { Switch } from '@/components/ui/switch';
+import { Heart, Mail, Lock, AlertCircle, Users, UserCheck, Shield } from 'lucide-react';
+import { useAuthStore, UserRole } from '@/lib/auth';
 import { useToast } from '@/hooks/use-toast';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedRole, setSelectedRole] = useState<UserRole>('patient');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
-  const { login } = useHealthcareStore();
+  const { signIn } = useAuthStore();
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -21,21 +23,21 @@ const Login = () => {
     setIsLoading(true);
 
     try {
-      const success = await login(email, password);
-      if (success) {
+      const { error } = await signIn(email, password);
+      if (error) {
+        toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: error,
+        });
+      } else {
         toast({
           title: "Welcome back!",
           description: "You've been successfully logged in.",
         });
         navigate('/');
-      } else {
-        toast({
-          variant: "destructive",
-          title: "Login Failed",
-          description: "Invalid email or password. Please try again.",
-        });
       }
-    } catch (error) {
+    } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Error",
@@ -45,6 +47,32 @@ const Login = () => {
       setIsLoading(false);
     }
   };
+
+  const roleConfigs = {
+    patient: {
+      icon: Users,
+      label: 'Patient',
+      description: 'Access your health records and appointments',
+      demoEmail: 'patient@healthcare.com',
+      demoPassword: 'patient123'
+    },
+    doctor: {
+      icon: UserCheck,
+      label: 'Doctor',
+      description: 'Manage patients and medical records',
+      demoEmail: 'doctor@healthcare.com',
+      demoPassword: 'doctor123'
+    },
+    admin: {
+      icon: Shield,
+      label: 'Administrator',
+      description: 'System administration and oversight',
+      demoEmail: 'admin@healthcare.com',
+      demoPassword: 'admin123'
+    }
+  };
+
+  const currentConfig = roleConfigs[selectedRole];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-lighter via-secondary-lighter to-accent-lighter flex items-center justify-center p-4">
@@ -62,10 +90,56 @@ const Login = () => {
           </p>
         </div>
 
+        {/* Role Switcher */}
+        <div className="mb-6">
+          <Card className="shadow-md border-0 bg-card/95 backdrop-blur-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-lg text-center">Select Login Type</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-3 gap-3">
+                {(Object.keys(roleConfigs) as UserRole[]).map((role) => {
+                  const config = roleConfigs[role];
+                  const Icon = config.icon;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setSelectedRole(role)}
+                      className={`p-4 rounded-lg border-2 transition-all duration-200 ${
+                        selectedRole === role
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-muted hover:border-primary/50 hover:bg-muted/50'
+                      }`}
+                    >
+                      <div className="flex flex-col items-center space-y-2">
+                        <Icon className="h-6 w-6" />
+                        <span className="font-medium text-sm">{config.label}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-4 p-3 bg-muted/30 rounded-lg">
+                 <div className="flex items-center space-x-2 mb-1">
+                   {(() => {
+                     const Icon = currentConfig.icon;
+                     return <Icon className="h-4 w-4 text-primary" />;
+                   })()}
+                   <span className="text-sm font-medium">{currentConfig.label} Access</span>
+                 </div>
+                <p className="text-xs text-muted-foreground">{currentConfig.description}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
         {/* Login Card */}
         <Card className="shadow-lg border-0 bg-card/95 backdrop-blur-sm">
           <CardHeader className="space-y-1">
-            <CardTitle className="text-2xl text-center">Welcome Back</CardTitle>
+            <CardTitle className="text-2xl text-center">
+              {currentConfig.label} Login
+            </CardTitle>
             <CardDescription className="text-center">
               Sign in to access your healthcare dashboard
             </CardDescription>
@@ -124,14 +198,27 @@ const Login = () => {
 
             {/* Demo Credentials */}
             <div className="mt-6 p-4 bg-muted/50 rounded-lg border">
-              <div className="flex items-center space-x-2 mb-2">
+              <div className="flex items-center space-x-2 mb-3">
                 <AlertCircle className="h-4 w-4 text-info" />
-                <span className="text-sm font-medium">Demo Credentials</span>
+                <span className="text-sm font-medium">Demo Credentials for {currentConfig.label}</span>
               </div>
-              <div className="space-y-1 text-xs text-muted-foreground">
-                <div><strong>Admin:</strong> admin@healthcenter.com / admin123</div>
-                <div><strong>Doctor:</strong> sarah.johnson@healthcenter.com / doctor123</div>
-                <div><strong>Patient:</strong> emma.wilson@email.com / patient123</div>
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-xs"
+                  onClick={() => {
+                    setEmail(currentConfig.demoEmail);
+                    setPassword(currentConfig.demoPassword);
+                  }}
+                >
+                  Use Demo {currentConfig.label} Account
+                </Button>
+                <div className="text-xs text-muted-foreground text-center">
+                  <strong>Email:</strong> {currentConfig.demoEmail}<br />
+                  <strong>Password:</strong> {currentConfig.demoPassword}
+                </div>
               </div>
             </div>
           </CardContent>

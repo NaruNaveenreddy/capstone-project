@@ -1,3 +1,4 @@
+// This page is no longer used - redirect handled in App.tsx
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHealthcareStore } from '@/lib/store';
